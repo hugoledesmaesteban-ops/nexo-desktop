@@ -4,6 +4,7 @@ import { Room } from "./components/Room";
 import { Settings } from "./components/Settings";
 import { StatusBar } from "./components/StatusBar";
 import { TitleBar } from "./components/TitleBar";
+import { toggleCaptureVisibility } from "./lib/tauri";
 import { chat } from "./services/chat";
 import type { Preferences } from "./services/preferences";
 import { preferences } from "./services/preferences";
@@ -29,6 +30,42 @@ export default function App() {
     const apply = (value: Preferences): void => voice.applyPreferences(value);
     apply(preferences.getSnapshot());
     return preferences.subscribe(apply);
+  }, []);
+
+  useEffect(() => {
+    const applyCaptureVisibility = async (): Promise<void> => {
+      if (!preferences.getSnapshot().hideFromCapture) return;
+      try {
+        await toggleCaptureVisibility(true);
+      } catch (error) {
+        console.error(
+          "No se pudo aplicar WDA_EXCLUDEFROMCAPTURE:",
+          error,
+        );
+      }
+    };
+
+    const onFocus = (): void => {
+      void applyCaptureVisibility();
+    };
+    window.addEventListener("focus", onFocus);
+
+    if (!preferences.getSnapshot().hideFromCapture) {
+      return () => window.removeEventListener("focus", onFocus);
+    }
+
+    const initialTimer = window.setTimeout(() => {
+      void applyCaptureVisibility();
+    }, 100);
+    const retryTimer = window.setTimeout(() => {
+      void applyCaptureVisibility();
+    }, 1000);
+
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearTimeout(retryTimer);
+      window.removeEventListener("focus", onFocus);
+    };
   }, []);
 
   const enterRoom = async (action: () => Promise<void>): Promise<void> => {

@@ -39,10 +39,12 @@ pub fn run() {
             commands::minimize_window,
             commands::toggle_window_command,
             commands::toggle_capture_visibility,
+            commands::restore_main_window,
         ])
         .setup(move |app| {
             app.global_shortcut().register(toggle_shortcut)?;
             tray::setup(app)?;
+            commands::setup_floating_widget(app.handle());
             Ok(())
         })
         .run(tauri::generate_context!())

@@ -17,3 +17,8 @@ commands.allow = ["minimize_window"]
 identifier = "allow-get-state"
 description = "Permite leer el estado de la aplicación."
 commands.allow = ["get_state"]
+
+[[permission]]
+identifier = "allow-restore-main-window"
+description = "Permite restaurar la ventana principal desde el botón flotante."
+commands.allow = ["restore_main_window"]

@@ -2,13 +2,15 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permisos de la ventana principal",
-  "windows": ["main"],
+  "windows": ["main", "floating"],
   "permissions": [
     "core:default",
+    "core:window:allow-start-dragging",
     "updater:default",
     "allow-toggle-capture-visibility",
     "allow-hide-window",
     "allow-minimize-window",
-    "allow-get-state"
+    "allow-get-state",
+    "allow-restore-main-window"
   ]
 }

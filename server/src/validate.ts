@@ -4,7 +4,7 @@ export const LIMITS = {
   messageBytes: 16 * 1024,
   sdpChars: 10_000,
   candidateChars: 2_000,
-  chatChars: 2_000,
+  chatChars: 16 * 1024,
 } as const;
 
 export const ROOM_CODE_PATTERN = /^[A-Z]{4}-\d{4}$/;

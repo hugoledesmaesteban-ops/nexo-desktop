@@ -1,9 +1,12 @@
+import { aiAssistant } from "./aiAssistant";
 import { describeError } from "./protocol";
 import { roomService, type RoomEvent } from "./room";
 import { signaling, type ConnectionStatus } from "./websocket";
 import { voice, type ChatChannelEvent } from "./webrtc";
 
 export const CHAT_MAX_CHARS = 2000;
+export const AI_INSIGHT_MAX_CHARS = 8000;
+const CHAT_WIRE_MAX_BYTES = 16 * 1024;
 
 export type ChatTransport = "none" | "datachannel" | "websocket";
 export type ChatMessageTransport = Exclude<ChatTransport, "none">;
@@ -35,7 +38,15 @@ interface DeletePayload {
   id: string;
 }
 
-type ChatWirePayload = ChatPayload | DeletePayload;
+export interface AiInsightPayload {
+  type: "AI_INSIGHT";
+  id: string;
+  text: string;
+  sentAt: number;
+  source: "auto" | "manual";
+}
+
+type ChatWirePayload = ChatPayload | DeletePayload | AiInsightPayload;
 
 const INITIAL_CHAT: ChatSnapshot = {
   messages: [],
@@ -51,11 +62,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isValidText(text: unknown): text is string {
+function isValidText(text: unknown, maxChars = CHAT_MAX_CHARS): text is string {
   return (
     typeof text === "string" &&
     text.trim().length > 0 &&
-    text.length <= CHAT_MAX_CHARS
+    text.length <= maxChars
   );
 }
 
@@ -72,6 +83,10 @@ function isValidId(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 64;
 }
 
+function isValidSource(value: unknown): value is "auto" | "manual" {
+  return value === "auto" || value === "manual";
+}
+
 function parsePayload(raw: string): ChatWirePayload | null {
   let parsed: unknown;
   try {
@@ -83,6 +98,23 @@ function parsePayload(raw: string): ChatWirePayload | null {
   if (parsed.type === "delete") {
     if (!isValidId(parsed.id)) return null;
     return { type: "delete", id: parsed.id };
+  }
+  if (parsed.type === "AI_INSIGHT") {
+    if (
+      !isValidId(parsed.id) ||
+      !isValidText(parsed.text, AI_INSIGHT_MAX_CHARS) ||
+      !isValidSentAt(parsed.sentAt) ||
+      !isValidSource(parsed.source)
+    ) {
+      return null;
+    }
+    return {
+      type: "AI_INSIGHT",
+      id: parsed.id,
+      text: parsed.text,
+      sentAt: parsed.sentAt,
+      source: parsed.source,
+    };
   }
   if (parsed.type !== "chat") return null;
   if (
@@ -165,7 +197,7 @@ class ChatService {
       this.refresh();
     }
 
-    if (new TextEncoder().encode(encoded).length > CHAT_MAX_CHARS) {
+    if (new TextEncoder().encode(encoded).length > CHAT_WIRE_MAX_BYTES) {
       this.setState({ error: "El mensaje supera el límite del canal WebSocket." });
       return;
     }
@@ -206,6 +238,43 @@ class ChatService {
     }
   };
 
+  sendAiInsight = (text: string): void => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const payload: AiInsightPayload = {
+      type: "AI_INSIGHT",
+      id: crypto.randomUUID(),
+      text: trimmed,
+      sentAt: Date.now(),
+      source: "auto",
+    };
+    const encoded = JSON.stringify(payload);
+
+    if (new TextEncoder().encode(encoded).length > CHAT_WIRE_MAX_BYTES) {
+      this.setState({ error: "El insight de IA supera el límite del canal." });
+      return;
+    }
+
+    if (this.dataChannelOpen && voice.sendChatData(encoded)) {
+      this.setState({ error: null });
+      return;
+    }
+
+    if (this.dataChannelOpen) {
+      this.dataChannelOpen = false;
+      this.refresh();
+    }
+
+    try {
+      roomService.sendChat(encoded);
+      this.setState({ error: null });
+    } catch (error) {
+      this.setState({
+        error: describeError(error, "No se pudo enviar el insight de IA."),
+      });
+    }
+  };
+
   private handleRoomEvent = (event: RoomEvent): void => {
     switch (event.type) {
       case "joined":
@@ -219,6 +288,16 @@ class ChatService {
         const payload = parsePayload(event.text);
         if (payload?.type === "delete") {
           this.removeMessage(payload.id);
+          break;
+        }
+        if (payload?.type === "AI_INSIGHT") {
+          aiAssistant.addInsight({
+            id: payload.id,
+            text: payload.text,
+            source: payload.source,
+            sentAt: payload.sentAt,
+            own: false,
+          });
           break;
         }
         if (payload?.type === "chat") {
@@ -241,6 +320,7 @@ class ChatService {
         break;
       }
       case "reset":
+        aiAssistant.reset();
         this.reset();
         break;
       case "error":
@@ -270,6 +350,16 @@ class ChatService {
     if (!payload) return;
     if (payload.type === "delete") {
       this.removeMessage(payload.id);
+      return;
+    }
+    if (payload.type === "AI_INSIGHT") {
+      aiAssistant.addInsight({
+        id: payload.id,
+        text: payload.text,
+        source: payload.source,
+        sentAt: payload.sentAt,
+        own: false,
+      });
       return;
     }
     this.appendMessage({

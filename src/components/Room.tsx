@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { roomService } from "../services/room";
 import { voice, type VoiceConnection } from "../services/webrtc";
+import { AiAssistant } from "./AiAssistant";
 import { ChatPanel } from "./ChatPanel";
 import { ScreenShare } from "./ScreenShare";
 import { VoiceControls } from "./VoiceControls";
@@ -27,7 +28,7 @@ function connectionLabel(connection: VoiceConnection): string {
   }
 }
 
-type RoomTab = "screen" | "chat";
+type RoomTab = "screen" | "chat" | "ai";
 
 export function Room({ onDisconnect, onOpenSettings }: RoomProps) {
   const room = useSyncExternalStore(
@@ -114,10 +115,24 @@ export function Room({ onDisconnect, onOpenSettings }: RoomProps) {
           >
             💬 Chat
           </button>
+          <button
+            type="button"
+            className={`room-tab ${activeTab === "ai" ? "room-tab--active" : ""}`}
+            aria-pressed={activeTab === "ai"}
+            onClick={() => setActiveTab("ai")}
+          >
+            🤖 Asistente IA
+          </button>
         </div>
 
         <div className="room-tab-panel">
-          {activeTab === "screen" ? <ScreenShare /> : <ChatPanel />}
+          {activeTab === "screen" ? (
+            <ScreenShare isSharing={call.screenSharing} />
+          ) : activeTab === "chat" ? (
+            <ChatPanel />
+          ) : (
+            <AiAssistant />
+          )}
         </div>
       </div>
     </div>

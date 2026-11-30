@@ -38,6 +38,8 @@ export function Settings({ onClose }: SettingsProps) {
   const [signalingDraft, setSignalingDraft] = useState(prefs.signalingUrl);
   const [signalingError, setSignalingError] = useState<string | null>(null);
   const [signalingSaved, setSignalingSaved] = useState(false);
+  const [showGroqKey, setShowGroqKey] = useState(false);
+  const [showGeminiKey, setShowGeminiKey] = useState(false);
 
   useEffect(() => {
     if (!capturing) return;
@@ -196,6 +198,65 @@ export function Settings({ onClose }: SettingsProps) {
           )}
         </form>
 
+        <div className="join-form">
+          <label className="field">
+            <span>GROQ_API_KEY</span>
+            <div className="key-input-row">
+              <input
+                className="url-input"
+                type={showGroqKey ? "text" : "password"}
+                value={prefs.groqApiKey}
+                onChange={(event) =>
+                  preferences.update({ groqApiKey: event.target.value })
+                }
+                placeholder="gsk_..."
+                aria-label="GROQ API key"
+                spellCheck={false}
+                autoCapitalize="none"
+                autoComplete="off"
+              />
+              <button
+                type="button"
+                className="button button--small"
+                onClick={() => setShowGroqKey((v) => !v)}
+                aria-label={showGroqKey ? "Ocultar GROQ API key" : "Mostrar GROQ API key"}
+              >
+                {showGroqKey ? "Ocultar" : "Mostrar"}
+              </button>
+            </div>
+          </label>
+
+          <label className="field">
+            <span>GEMINI_API_KEY</span>
+            <div className="key-input-row">
+              <input
+                className="url-input"
+                type={showGeminiKey ? "text" : "password"}
+                value={prefs.geminiApiKey}
+                onChange={(event) =>
+                  preferences.update({ geminiApiKey: event.target.value })
+                }
+                placeholder="AIza..."
+                aria-label="GEMINI API key"
+                spellCheck={false}
+                autoCapitalize="none"
+                autoComplete="off"
+              />
+              <button
+                type="button"
+                className="button button--small"
+                onClick={() => setShowGeminiKey((v) => !v)}
+                aria-label={showGeminiKey ? "Ocultar GEMINI API key" : "Mostrar GEMINI API key"}
+              >
+                {showGeminiKey ? "Ocultar" : "Mostrar"}
+              </button>
+            </div>
+          </label>
+          <p className="text-hint">
+            Las claves se guardan localmente en este equipo.
+          </p>
+        </div>
+
         <p className="help">
           <strong>Micrófono en Windows/WebView2:</strong> activá
           Configuración → Privacidad y seguridad → Micrófono → “Permitir que
@@ -207,8 +268,7 @@ export function Settings({ onClose }: SettingsProps) {
           del sitio en el navegador. Elegí auriculares para evitar eco.
         </p>
         <p className="text-hint">
-          Solo se guardan preferencias locales no sensibles, incluida la URL
-          del signaling. No hay claves ni secretos en esta pantalla. Escape
+          Las preferencias y claves API se guardan localmente en este equipo. Escape
           cancela la captura de tecla.
         </p>
       </section>

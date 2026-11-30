@@ -21,3 +21,7 @@ export function minimizeWindow(): Promise<void> {
 export function toggleCaptureVisibility(hide: boolean): Promise<void> {
   return invoke<void>("toggle_capture_visibility", { hide });
 }
+
+export function restoreMainWindow(): Promise<void> {
+  return invoke<void>("restore_main_window");
+}

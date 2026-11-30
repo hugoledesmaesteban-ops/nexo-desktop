@@ -1,13 +1,20 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { hideWindow, minimizeWindow } from "../lib/tauri";
 
 export function TitleBar() {
   return (
-    <header className="titlebar">
-      <div className="titlebar__brand" data-tauri-drag-region>
+    <header
+      className="titlebar"
+      onMouseDown={(event) => {
+        if ((event.target as HTMLElement).closest("button")) return;
+        void getCurrentWindow().startDragging();
+      }}
+    >
+      <div className="titlebar__brand">
         <span className="titlebar__mark" />
         <span>Nexo</span>
       </div>
-      <div className="titlebar__spacer" data-tauri-drag-region />
+      <div className="titlebar__spacer" />
       <div className="titlebar__actions">
         <button
           type="button"

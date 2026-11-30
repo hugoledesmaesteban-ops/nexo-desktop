@@ -5,6 +5,8 @@ export interface Preferences {
   pttKey: string;
   hideFromCapture: boolean;
   signalingUrl: string;
+  groqApiKey: string;
+  geminiApiKey: string;
 }
 
 const STORAGE_KEY = "nexo.preferences.v1";
@@ -31,6 +33,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   pttKey: "Space",
   hideFromCapture: false,
   signalingUrl: DEFAULT_SIGNALING_URL,
+  groqApiKey: "",
+  geminiApiKey: "",
 };
 
 function loadPreferences(): Preferences {
@@ -67,6 +71,14 @@ function loadPreferences(): Preferences {
         typeof value.signalingUrl === "string"
           ? (normalizeSignalingUrl(value.signalingUrl) ?? DEFAULT_SIGNALING_URL)
           : DEFAULT_SIGNALING_URL,
+      groqApiKey:
+        typeof value.groqApiKey === "string"
+          ? value.groqApiKey
+          : DEFAULT_PREFERENCES.groqApiKey,
+      geminiApiKey:
+        typeof value.geminiApiKey === "string"
+          ? value.geminiApiKey
+          : DEFAULT_PREFERENCES.geminiApiKey,
     };
   } catch {
     return { ...DEFAULT_PREFERENCES };
@@ -119,3 +131,11 @@ export function keyLabel(code: string): string {
 }
 
 export const preferences = new PreferencesService();
+
+export function getGroqApiKey(): string {
+  return preferences.getSnapshot().groqApiKey.trim();
+}
+
+export function getGeminiApiKey(): string {
+  return preferences.getSnapshot().geminiApiKey.trim();
+}

@@ -1,4 +1,9 @@
-import { DEFAULT_PREFERENCES, type Preferences } from "./preferences";
+import { toggleCaptureVisibility } from "../lib/tauri";
+import {
+  DEFAULT_PREFERENCES,
+  preferences,
+  type Preferences,
+} from "./preferences";
 import { describeError, mediaErrorMessage, type IceServer } from "./protocol";
 import { roomService, type RoomEvent } from "./room";
 
@@ -91,6 +96,7 @@ class VoiceService {
   private pc: RTCPeerConnection | null = null;
   private localStream: MediaStream | null = null;
   private audioEl: HTMLAudioElement | null = null;
+  private videoEl: HTMLVideoElement | null = null;
   private peerId: string | null = null;
   private initiator = false;
   private localTrackAdded = false;
@@ -170,6 +176,26 @@ class VoiceService {
       .catch(() => this.setState({ audioBlocked: true }));
   };
 
+  registerVideoElement = (el: HTMLVideoElement | null): void => {
+    this.videoEl = el;
+  };
+
+  resumeMedia = async (): Promise<void> => {
+    const audioEl = this.audioEl;
+    const videoEl = this.videoEl;
+    const audioPlay = audioEl?.play();
+    const videoPlay = videoEl?.play();
+    try {
+      await audioPlay;
+      this.setState({ audioBlocked: false });
+    } catch {
+      this.setState({ audioBlocked: true });
+    }
+    try {
+      await videoPlay;
+    } catch {}
+  };
+
   startScreenShare = async (): Promise<void> => {
     if (this.state.screenSharing || this.state.screenShareStarting) return;
     const mediaDevices = navigator.mediaDevices as
@@ -185,6 +211,26 @@ class VoiceService {
     const generation = ++this.screenShareGeneration;
     this.setState({ screenShareStarting: true, screenShareError: null });
 
+    if (preferences.getSnapshot().hideFromCapture) {
+      try {
+        await toggleCaptureVisibility(true);
+      } catch (error) {
+        console.error(
+          "No se pudo aplicar WDA_EXCLUDEFROMCAPTURE antes del selector:",
+          error,
+        );
+      }
+    }
+
+    if (this.pc) {
+      const hasVideoTransceiver = this.pc
+        .getTransceivers()
+        .some((item) => item.receiver.track.kind === "video");
+      if (!hasVideoTransceiver) {
+        this.pc.addTransceiver("video", { direction: "sendrecv" });
+      }
+    }
+
     let stream: MediaStream;
     try {
       stream = await mediaDevices.getDisplayMedia({ video: true });
@@ -196,6 +242,17 @@ class VoiceService {
         });
       }
       throw new Error(displayMediaErrorMessage(error));
+    }
+
+    if (preferences.getSnapshot().hideFromCapture) {
+      try {
+        await toggleCaptureVisibility(true);
+      } catch (error) {
+        console.error(
+          "No se pudo reforzar WDA_EXCLUDEFROMCAPTURE después del selector:",
+          error,
+        );
+      }
     }
 
     if (generation !== this.screenShareGeneration) {
@@ -221,6 +278,7 @@ class VoiceService {
       screenShareError: null,
     });
     this.addScreenTrack();
+    this.requestRenegotiation();
     this.requestRenegotiation();
   };
 
@@ -377,18 +435,21 @@ class VoiceService {
     };
 
     pc.ontrack = (event) => {
+      console.log("¡Track recibido!", event.track.kind, event.streams);
       if (event.track.kind === "video") {
-        const remoteStream =
+        const stream =
           event.streams.length > 0
             ? event.streams[0]!
             : new MediaStream([event.track]);
-        this.setState({ remoteScreenStream: remoteStream });
+        this.setState({ remoteScreenStream: stream });
+        event.track.onunmute = () => {
+          this.setState({ remoteScreenStream: new MediaStream([event.track]) });
+        };
         event.track.onended = () => {
-          if (this.state.remoteScreenStream === remoteStream) {
+          if (this.state.remoteScreenStream?.getVideoTracks()[0] === event.track) {
             this.setState({ remoteScreenStream: null });
           }
         };
-        event.track.onunmute = () => this.syncRemoteScreen();
         return;
       }
 
@@ -562,6 +623,7 @@ class VoiceService {
       }
       return;
     }
+    if (track.muted) return;
 
     const current = this.state.remoteScreenStream?.getVideoTracks()[0];
     if (current !== track) {
@@ -603,6 +665,7 @@ class VoiceService {
       await pc.setLocalDescription({ type: "rollback" });
     }
     await pc.setRemoteDescription({ type: "offer", sdp });
+    this.syncRemoteScreen();
     await this.flushIce();
     this.syncRemoteScreen();
     const answer = await pc.createAnswer();

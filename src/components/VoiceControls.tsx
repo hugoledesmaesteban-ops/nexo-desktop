@@ -94,6 +94,16 @@ export function VoiceControls() {
         </span>
       </button>
 
+      {call.audioBlocked && (
+        <button
+          type="button"
+          className="button button--primary audio-unlock"
+          onClick={() => void voice.resumeMedia()}
+        >
+          ▶️ Activar Audio
+        </button>
+      )}
+
       {prefs.pttEnabled && !call.pttHeld && prefs.micEnabled && (
         <p className="text-hint">
           Mantené {keyLabel(prefs.pttKey)} para transmitir.

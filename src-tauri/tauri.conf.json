@@ -22,7 +22,22 @@
         "resizable": true,
         "decorations": false,
         "transparent": false,
-        "visible": true
+        "skipTaskbar": true,
+        "visible": false
+      },
+      {
+        "label": "floating",
+        "title": "Nexo Floating",
+        "width": 24,
+        "height": 24,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "focus": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false
       }
     ],
     "security": {
