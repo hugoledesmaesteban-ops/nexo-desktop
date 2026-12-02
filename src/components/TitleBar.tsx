@@ -1,4 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { isTauri } from "../lib/env";
 import { hideWindow, minimizeWindow } from "../lib/tauri";
 
 export function TitleBar() {
@@ -7,6 +8,7 @@ export function TitleBar() {
       className="titlebar"
       onMouseDown={(event) => {
         if ((event.target as HTMLElement).closest("button")) return;
+        if (!isTauri()) return;
         void getCurrentWindow().startDragging();
       }}
     >

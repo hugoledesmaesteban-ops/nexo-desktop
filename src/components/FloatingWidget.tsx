@@ -1,5 +1,6 @@
 import { useRef, type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { isTauri } from "../lib/env";
 import { restoreMainWindow } from "../lib/tauri";
 
 const DRAG_THRESHOLD = 4;
@@ -20,7 +21,9 @@ export function FloatingWidget() {
     const dy = event.clientY - dragOrigin.current.y;
     if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     isDragging.current = true;
-    void getCurrentWindow().startDragging();
+    if (isTauri()) {
+      void getCurrentWindow().startDragging();
+    }
   };
 
   const handleMouseUp = (): void => {
