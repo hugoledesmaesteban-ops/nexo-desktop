@@ -63,15 +63,16 @@ export function Room({ onDisconnect, onOpenSettings }: RoomProps) {
         </div>
 
         {call.audioBlocked && (
-          <div className="alert">
-            El navegador bloqueó el audio remoto.
+          <div className="alert alert--audio-unlock">
+            <p className="alert__text">El navegador bloqueó el audio/video remoto.</p>
             <button
               type="button"
-              className="button button--small"
-              onClick={voice.resumeAudio}
+              className="button button--primary audio-unlock-btn"
+              onClick={() => void voice.resumeMedia()}
             >
-              Activar audio
+              🔊 Activar Audio y Video
             </button>
+            <p className="text-hint">Si no escuchás, tocá la pantalla o el botón de Activar Audio.</p>
           </div>
         )}
         {(call.error ?? room.error) && (

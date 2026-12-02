@@ -174,22 +174,13 @@ export function ScreenShare({ isSharing = false }: ScreenShareProps) {
               muted
               aria-label="Pantalla compartida por el otro usuario"
             />
-            {needsInteraction && (
+            {(needsInteraction || playBlocked || call.audioBlocked) && (
               <button
                 type="button"
                 className="screen-unlock"
                 onClick={activateMedia}
               >
-                ▶️ Tocar para ver y escuchar
-              </button>
-            )}
-            {playBlocked && (
-              <button
-                type="button"
-                className="screen-unlock"
-                onClick={activateMedia}
-              >
-                ▶ Hacer clic para ver
+                ▶️ Tocar para ver y activar audio
               </button>
             )}
             <button
@@ -206,6 +197,9 @@ export function ScreenShare({ isSharing = false }: ScreenShareProps) {
             <p>Esperando la pantalla del otro usuario…</p>
           </div>
         )}
+        <p className="text-hint screen-audio-hint">
+          Si no escuchás, tocá la pantalla o el botón de Activar Audio.
+        </p>
       </div>
     </section>
   );
