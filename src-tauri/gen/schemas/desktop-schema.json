@@ -201,6 +201,18 @@
           "markdownDescription": "Permite restaurar la ventana principal desde el botón flotante."
         },
         {
+          "description": "Permite iniciar la captura nativa del audio del sistema (WASAPI loopback).",
+          "type": "string",
+          "const": "allow-start-system-audio-capture",
+          "markdownDescription": "Permite iniciar la captura nativa del audio del sistema (WASAPI loopback)."
+        },
+        {
+          "description": "Permite detener la captura nativa del audio del sistema.",
+          "type": "string",
+          "const": "allow-stop-system-audio-capture",
+          "markdownDescription": "Permite detener la captura nativa del audio del sistema."
+        },
+        {
           "description": "Permite alternar la visibilidad de captura de la ventana principal.",
           "type": "string",
           "const": "allow-toggle-capture-visibility",

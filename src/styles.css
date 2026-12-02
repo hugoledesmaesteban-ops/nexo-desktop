@@ -781,8 +781,8 @@ input {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  background: #000;
+  object-fit: contain; /* Esto evita que se recorte o estire */
+  background-color: #000; /* Fondo negro para los bordes */
 }
 
 .screen-unlock {

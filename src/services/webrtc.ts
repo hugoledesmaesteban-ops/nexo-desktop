@@ -1,3 +1,4 @@
+import { isTauri } from "../lib/env";
 import { toggleCaptureVisibility } from "../lib/tauri";
 import {
   DEFAULT_PREFERENCES,
@@ -6,6 +7,7 @@ import {
 } from "./preferences";
 import { describeError, mediaErrorMessage, type IceServer } from "./protocol";
 import { roomService, type RoomEvent } from "./room";
+import { startSystemAudio, stopSystemAudio } from "./systemAudio";
 
 export type VoiceConnection =
   | "idle"
@@ -55,7 +57,10 @@ const INITIAL_VOICE: VoiceSnapshot = {
 };
 
 interface DisplayMediaDevices {
-  getDisplayMedia?: (constraints: { video: boolean }) => Promise<MediaStream>;
+  getDisplayMedia?: (constraints: {
+    video: boolean;
+    audio: boolean;
+  }) => Promise<MediaStream>;
 }
 
 function displayMediaErrorMessage(error: unknown): string {
@@ -106,7 +111,8 @@ class VoiceService {
   private chatChannel: RTCDataChannel | null = null;
   private chatChannelCleanup: (() => void) | null = null;
   private screenStream: MediaStream | null = null;
-  private screenSender: RTCRtpSender | null = null;
+  private screenSenders: RTCRtpSender[] = [];
+  private nativeSystemAudio = false;
   private screenShareGeneration = 0;
   private polite = false;
   private needsRenegotiation = false;
@@ -231,9 +237,13 @@ class VoiceService {
       }
     }
 
+    const desktop = isTauri();
     let stream: MediaStream;
     try {
-      stream = await mediaDevices.getDisplayMedia({ video: true });
+      stream = await mediaDevices.getDisplayMedia({
+        video: true,
+        audio: !desktop,
+      });
     } catch (error) {
       if (generation === this.screenShareGeneration) {
         this.setState({
@@ -242,6 +252,13 @@ class VoiceService {
         });
       }
       throw new Error(displayMediaErrorMessage(error));
+    }
+
+    const audioTracks = stream.getAudioTracks();
+    if (!desktop && audioTracks.length === 0) {
+      alert(
+        "Windows bloqueó el audio. Para que se escuche, tenés que elegir 'Pestaña de Chrome' o usar un cable virtual. Si estás en la app de escritorio, Windows no permite compartir audio de toda la pantalla.",
+      );
     }
 
     if (preferences.getSnapshot().hideFromCapture) {
@@ -268,14 +285,48 @@ class VoiceService {
       throw new Error(message);
     }
 
+    let nativeAudioTrack: MediaStreamTrack | null = null;
+    let systemAudioError: string | null = null;
+    if (desktop) {
+      try {
+        nativeAudioTrack = await startSystemAudio();
+        this.nativeSystemAudio = true;
+      } catch (error) {
+        console.error(
+          "No se pudo iniciar la captura nativa de audio del sistema:",
+          error,
+        );
+        systemAudioError = `No se pudo capturar el audio del sistema: ${describeError(error)}`;
+      }
+    }
+
+    if (generation !== this.screenShareGeneration) {
+      for (const item of stream.getTracks()) item.stop();
+      if (nativeAudioTrack) {
+        nativeAudioTrack.stop();
+        this.nativeSystemAudio = false;
+        void stopSystemAudio();
+      }
+      return;
+    }
+
+    let screenStream = stream;
+    if (nativeAudioTrack) {
+      screenStream = new MediaStream([
+        ...stream.getVideoTracks(),
+        nativeAudioTrack,
+      ]);
+      for (const audioTrack of stream.getAudioTracks()) audioTrack.stop();
+    }
+
     track.onended = () => {
       if (generation === this.screenShareGeneration) this.stopScreenShare();
     };
-    this.screenStream = stream;
+    this.screenStream = screenStream;
     this.setState({
       screenSharing: true,
       screenShareStarting: false,
-      screenShareError: null,
+      screenShareError: systemAudioError,
     });
     this.addScreenTrack();
     this.requestRenegotiation();
@@ -443,7 +494,7 @@ class VoiceService {
             : new MediaStream([event.track]);
         this.setState({ remoteScreenStream: stream });
         event.track.onunmute = () => {
-          this.setState({ remoteScreenStream: new MediaStream([event.track]) });
+          this.setState({ remoteScreenStream: stream });
         };
         event.track.onended = () => {
           if (this.state.remoteScreenStream?.getVideoTracks()[0] === event.track) {
@@ -544,20 +595,27 @@ class VoiceService {
   private addScreenTrack(): void {
     const pc = this.pc;
     const stream = this.screenStream;
-    if (!pc || !stream || this.screenSender) return;
-    const track = stream.getVideoTracks()[0];
-    if (!track || track.readyState !== "live") return;
-    this.screenSender = pc.addTrack(track, stream);
+    if (!pc || !stream || this.screenSenders.length > 0) return;
+    for (const track of stream.getTracks()) {
+      console.log("Agregando track de pantalla:", track.kind);
+      this.screenSenders.push(pc.addTrack(track, stream));
+    }
   }
 
   private disposeScreenShare(renegotiate: boolean): void {
-    const sender = this.screenSender;
+    const senders = this.screenSenders;
     this.screenShareGeneration += 1;
-    this.screenSender = null;
-    if (sender && this.pc) {
-      try {
-        this.pc.removeTrack(sender);
-      } catch {}
+    this.screenSenders = [];
+    if (this.nativeSystemAudio) {
+      this.nativeSystemAudio = false;
+      void stopSystemAudio();
+    }
+    if (this.pc) {
+      for (const sender of senders) {
+        try {
+          this.pc.removeTrack(sender);
+        } catch {}
+      }
     }
     const stream = this.screenStream;
     this.screenStream = null;
@@ -572,7 +630,7 @@ class VoiceService {
       screenShareStarting: false,
       screenShareError: null,
     });
-    if (sender && renegotiate) this.requestRenegotiation();
+    if (senders.length > 0 && renegotiate) this.requestRenegotiation();
   }
 
   private requestRenegotiation(): void {
@@ -625,9 +683,14 @@ class VoiceService {
     }
     if (track.muted) return;
 
-    const current = this.state.remoteScreenStream?.getVideoTracks()[0];
-    if (current !== track) {
-      this.setState({ remoteScreenStream: new MediaStream([track]) });
+    const current = this.state.remoteScreenStream;
+    if (current?.getVideoTracks()[0] !== track) {
+      this.setState({
+        remoteScreenStream: new MediaStream([
+          ...(current?.getAudioTracks() ?? []),
+          track,
+        ]),
+      });
     }
   }
 
@@ -771,7 +834,7 @@ class VoiceService {
     }
     this.pendingIce = [];
     this.localTrackAdded = false;
-    this.screenSender = null;
+    this.screenSenders = [];
     this.needsRenegotiation = false;
     this.makingOffer = false;
     this.peerId = null;

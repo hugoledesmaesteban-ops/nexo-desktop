@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { isTauri } from "../lib/env";
 import { toggleCaptureVisibility } from "../lib/tauri";
 import { preferences } from "../services/preferences";
 import { voice } from "../services/webrtc";
@@ -24,6 +25,7 @@ export function ScreenShare({ isSharing = false }: ScreenShareProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [needsInteraction, setNeedsInteraction] = useState(isMobileDevice);
   const [playBlocked, setPlayBlocked] = useState(false);
+  const desktop = isTauri();
   const stream = call.remoteScreenStream;
 
   useEffect(() => {
@@ -45,6 +47,11 @@ export function ScreenShare({ isSharing = false }: ScreenShareProps) {
       el.srcObject = null;
       voice.registerVideoElement(null);
     };
+  }, [stream]);
+
+  useEffect(() => {
+    if (!stream || stream.getAudioTracks().length === 0) return;
+    void voice.resumeMedia();
   }, [stream]);
 
   const activateMedia = (): void => {
@@ -141,8 +148,9 @@ export function ScreenShare({ isSharing = false }: ScreenShareProps) {
       </div>
 
       <p className="text-hint">
-        El selector del navegador/Windows te permite elegir pantalla completa,
-        ventana específica o monitor. Elegí la fuente antes de confirmar.
+        {desktop
+          ? "En la app de escritorio elegís qué pantalla o ventana compartir. El audio del sistema se captura de forma nativa (WASAPI loopback) y no depende del selector de Windows."
+          : "El selector del navegador/Windows te permite elegir pantalla completa, ventana específica o monitor. Elegí la fuente antes de confirmar."}
       </p>
 
       <div className="screen-exclusion">
@@ -169,6 +177,7 @@ export function ScreenShare({ isSharing = false }: ScreenShareProps) {
             <video
               ref={videoRef}
               className="screen-video"
+              style={{ objectFit: "contain" }}
               autoPlay
               playsInline
               muted

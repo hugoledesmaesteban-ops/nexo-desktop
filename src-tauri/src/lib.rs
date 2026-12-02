@@ -1,5 +1,6 @@
 mod commands;
 mod state;
+mod system_audio;
 mod tray;
 
 use tauri_plugin_global_shortcut::{
@@ -33,6 +34,7 @@ pub fn run() {
                 .build(),
         )
         .manage(state::AppState::default())
+        .manage(system_audio::SystemAudioState::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
             commands::hide_window,
@@ -40,6 +42,8 @@ pub fn run() {
             commands::toggle_window_command,
             commands::toggle_capture_visibility,
             commands::restore_main_window,
+            system_audio::start_system_audio_capture,
+            system_audio::stop_system_audio_capture,
         ])
         .setup(move |app| {
             app.global_shortcut().register(toggle_shortcut)?;

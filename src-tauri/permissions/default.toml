@@ -22,3 +22,13 @@ commands.allow = ["get_state"]
 identifier = "allow-restore-main-window"
 description = "Permite restaurar la ventana principal desde el botón flotante."
 commands.allow = ["restore_main_window"]
+
+[[permission]]
+identifier = "allow-start-system-audio-capture"
+description = "Permite iniciar la captura nativa del audio del sistema (WASAPI loopback)."
+commands.allow = ["start_system_audio_capture"]
+
+[[permission]]
+identifier = "allow-stop-system-audio-capture"
+description = "Permite detener la captura nativa del audio del sistema."
+commands.allow = ["stop_system_audio_capture"]
